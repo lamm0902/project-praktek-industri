@@ -1,103 +1,188 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
+import { useEffect, useState, useMemo } from 'react'
+import CardStatistik from '@/components/CardStatistik'
+import { MailCheck, Users, CalendarCheck2, UserCheck } from 'lucide-react'
+
+interface Surat {
+  no: number
+  jenis: string
+  perihal: string
+  kepada: string
+  penanggungJawab: string
+  nomorSurat: string
+  dateAdded?: string
+}
+
+interface Anggota {
+  no: number
+  nama: string
+  telepon: string
+  jabatan: string
+  divisi: string
+}
+
+const ITEMS_PER_PAGE = 5
+
+export default function Dashboard() {
+  const [suratList, setSuratList] = useState<Surat[]>([])
+  const [anggotaList, setAnggotaList] = useState<Anggota[]>([])
+  const [searchTerm, setSearchTerm] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+
+  useEffect(() => {
+    const storedSurat = localStorage.getItem('suratList')
+    if (storedSurat) {
+      const parsedSurat = JSON.parse(storedSurat) as Surat[]
+      const withDate = parsedSurat.map((item) => ({
+        ...item,
+        dateAdded: item.dateAdded || new Date().toISOString(),
+      }))
+      localStorage.setItem('suratList', JSON.stringify(withDate))
+      setSuratList(withDate.reverse())
+    }
+
+    const storedAnggota = localStorage.getItem('anggotaList')
+    if (storedAnggota) {
+      setAnggotaList(JSON.parse(storedAnggota) as Anggota[])
+    }
+  }, [])
+
+  const filteredSurat = useMemo(() => {
+    return suratList.filter((item) =>
+      `${item.jenis} ${item.perihal} ${item.kepada} ${item.penanggungJawab}`
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase())
+    )
+  }, [suratList, searchTerm])
+
+  const totalPages = Math.ceil(filteredSurat.length / ITEMS_PER_PAGE)
+
+  const paginatedSurat = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE
+    return filteredSurat.slice(start, start + ITEMS_PER_PAGE)
+  }, [filteredSurat, currentPage])
+
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="space-y-6 p-6">
+      <h2 className="text-xl font-semibold text-stone-700">Home &gt; Dashboard</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <CardStatistik
+        title="Total Surat"
+        count={suratList.length}
+        icon={<MailCheck className="text-blue-600" size={20} />}
+        color="bg-blue-100"
+      />
+      <CardStatistik
+        title="Total Anggota"
+        count={anggotaList.length}
+        icon={<Users className="text-green-600" size={20} />}
+        color="bg-green-100"
+      />
+      <CardStatistik
+        title="Total Kegiatan"
+        count={5}
+        icon={<CalendarCheck2 className="text-yellow-600" size={20} />}
+        color="bg-yellow-100"
+      />
+      <CardStatistik
+        title="Total Penanggung Jawab"
+        count={
+          Array.from(new Set(suratList.map((s) => s.penanggungJawab))).length
+        }
+        icon={<UserCheck className="text-red-600" size={20} />}
+        color="bg-red-100"
+      />
+      </div>
+      <div className="bg-white p-4 rounded-xl shadow">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-4 gap-2">
+          <h3 className="font-semibold text-black">Surat Terbaru</h3>
+          <input
+            type="text"
+            placeholder="🔍 Cari surat..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setCurrentPage(1)
+            }}
+            className="border px-3 py-1 text-sm rounded-md w-full md:w-72 text-black"
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {filteredSurat.length === 0 ? (
+          <p className="text-sm text-gray-500">Tidak ada surat ditemukan.</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left border">
+                <thead className="bg-blue-400 text-gray-700">
+                  <tr>
+                    <th className="p-2">No</th>
+                    <th className="p-2">Jenis Surat</th>
+                    <th className="p-2">Penerima</th>
+                    <th className="p-2">Tanggal Dibuat</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedSurat.map((item, index) => (
+                    <tr key={index} className="border-t hover:bg-gray-50">
+                      <td className="p-2 text-black">
+                        {(currentPage - 1) * ITEMS_PER_PAGE + index + 1}
+                      </td>
+                      <td className="p-2 text-black">{item.jenis}</td>
+                      <td className="p-2 text-black">{item.kepada}</td>
+                      <td className="p-2 text-black">
+                        {item.dateAdded
+                          ? new Date(item.dateAdded).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })
+                          : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex justify-center items-center gap-2 mt-4 text-sm">
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((prev) => prev - 1)}
+                className={`px-2 py-1 border rounded text-black ${
+                  currentPage === 1 ? 'text-gray-400 cursor-not-allowed' : 'hover:bg-gray-100'
+                }`}
+              >
+                &lt;
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`px-3 py-1 rounded border ${
+                    page === currentPage
+                      ? 'bg-blue-600 text-white'
+                      : 'hover:bg-gray-100 text-black'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((prev) => prev + 1)}
+                className={`px-2 py-1 border text-black rounded ${
+                  currentPage === totalPages
+                    ? 'text-gray-400 cursor-not-allowed'
+                    : 'hover:bg-gray-100'
+                }`}
+              >
+                &gt;
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
-  );
+  )
 }
